@@ -359,51 +359,51 @@ impl<Value, Error> Builder<Value, Error> {
 /// that implements the [`Deref`] trait for the `Node<Value, Error>` target.
 ///
 /// `Node` holds a `value` accessible via the [`value()`] method, an optional
-/// [`NonNull`] pointer to a parent [`node`], [`NonNull`] pointers to child
-/// [`nodes`], and two [callbacks]:
+/// [`NonNull`] pointer to a parent `node`, [`NonNull`] pointers to child
+/// `nodes`, and two [callbacks]:
 ///
-/// - `total` - calculates the `total` number of child [`nodes`] for this
-///   [`node`];
-/// - `query` - returns a [`builder`] for a new child [`node`], specified by
-///   `index`, for this [`node`].
+/// - `total` - calculates the `total` number of child `nodes` for this
+///   `node`;
+/// - `query` - returns a [`builder`] for a new child `node`, specified by
+///   `index`, for this `node`.
 ///
-/// An important component of each [`node`] in the [`tree`] is an internal
+/// An important component of each `node` in the [`tree`] is an internal
 /// `in_use` counter, which indicates how many [`cursors`] are currently
-/// utilizing that [`node`]. In other words, this counter shows how many
-/// [`cursors`] are, at any given moment, located at this [`node`] or below it
+/// utilizing that `node`. In other words, this counter shows how many
+/// [`cursors`] are, at any given moment, located at this `node` or below it
 /// within the same branch of the [`tree`].
 ///
-/// As soon as a [`cursor`] descends from a parent [`node`] to its child
-/// [`node`], the `in_use` counter for that child [`node`] is **incremented** by
-/// one. If this is the first [`cursor`] to descend into this [`node`] (the
+/// As soon as a [`cursor`] descends from a parent `node` to its child
+/// `node`, the `in_use` counter for that child `node` is **incremented** by
+/// one. If this is the first [`cursor`] to descend into this `node` (the
 /// `in_use` counter value before incrementing is equal to zero), then the
-/// [`total`] callback is called for the child [`node`] before incrementing the
+/// [`total`] callback is called for the child `node` before incrementing the
 /// counter.
 ///
-/// As the [`cursor`] ascends from a child [`node`] to its parent [`node`], the
-/// child [`node's`] `in_use` counter is **decremented** by one. If this is the
-/// last [`cursor`] that was using the child [`node`] (the `in_use` counter
-/// value became zero after decrementing), then this child [`node`] is
+/// As the [`cursor`] ascends from a child `node` to its parent `node`, the
+/// child `node's` `in_use` counter is **decremented** by one. If this is the
+/// last [`cursor`] that was using the child `node` (the `in_use` counter
+/// value became zero after decrementing), then this child `node` is
 /// automatically deleted.
 ///
-/// Thus, at any given moment, there exists a continuous sequence of [`nodes`]
-/// connecting any [`node`] pointed to by the [`cursor`] to the `root` [`node`].
+/// Thus, at any given moment, there exists a continuous sequence of `nodes`
+/// connecting any `node` pointed to by the [`cursor`] to the `root` `node`.
 ///
 /// ## Creation
 ///
-/// New [`node`] can be created using a [`builder`], however the `build()`
+/// New `node` can be created using a [`builder`], however the `build()`
 /// method is intentionally kept private to prevent the creation of orphan
-/// [`nodes`] in cases where a pointer to a parent [`node`] might be forgotten.
-/// Whenever a new [`node`] needs to be created, the functions accept configured
+/// `nodes` in cases where a pointer to a parent `node` might be forgotten.
+/// Whenever a new `node` needs to be created, the functions accept configured
 /// [`builders`] and automatically assign the correct parent pointer, see the
 /// [`Tree::new()`] method and the [`query`] callback.
 ///
 /// ## Children
 ///
-/// Child [`nodes`] are stored in the `HashMap<usize, Link<Value, Error>>` after
-/// creation using the [`query`] callback. In the map the child [`node's`]
+/// Child `nodes` are stored in the `HashMap<usize, Link<Value, Error>>` after
+/// creation using the [`query`] callback. In the map the child `node's`
 /// ordinal `index` serves as the `key`, and the `value` is a [`NonNull`]
-/// pointer to a heap allocated child [`node`].
+/// pointer to a heap allocated child `node`.
 ///
 /// ---
 ///
@@ -415,9 +415,6 @@ impl<Value, Error> Builder<Value, Error> {
 /// [`query`]: crate::node::Callbacks::query
 /// [`cursor`]: crate::Cursor
 /// [`cursors`]: crate::Cursor
-/// [`node`]: crate::Node
-/// [`node's`]: crate::Node
-/// [`nodes`]: crate::Node
 /// [callbacks]: crate::node::Callbacks
 /// [`total`]: crate::node::Callbacks::total
 /// [`builder`]: crate::node::Builder

@@ -12,22 +12,22 @@ For binary trees, `bfs()` slows down, whereas `dfs()` speeds up, as the number o
 
 ## Memory consumption
 
-<img src="https://github.com/mnmun/lazy_tree/blob/main/assets/bfs_visit_order.png?raw=true" align="right">
+<br>
 
-When using the `bfs()` function, the nodes of a binary tree are visited in the following order:
+<img src="https://github.com/mnmun/lazy_tree/blob/main/assets/bfs_visit_order.png?raw=true" align="right" width=300>
 
-As the visit order shows, the number of nodes in the queue doubles with each subsequent level of the binary tree. When the last level is reached, the queue holds `2^depth` nodes (in this example, `depth = 3`).
+When using the `bfs()` function, the nodes of a binary tree are visited in the sequential order level by level. As the visit order shows, the number of nodes in the queue doubles with each subsequent level of the binary tree. When the last level is reached, the queue holds `2^depth` nodes (in this example, `depth = 3`).
 
-<img src="https://github.com/mnmun/lazy_tree/blob/main/assets/dfs_visit_order.png?raw=true" align="right">
+<br>
 
-The `dfs()` function traverses the tree differently:
+<img src="https://github.com/mnmun/lazy_tree/blob/main/assets/dfs_visit_order.png?raw=true" align="left" width=300>
 
-The cursor descends along the current branch to a leaf node, adding the sibling nodes of each visited node to the queue along the way. When `dfs()` searches a binary tree, the queue never holds all leaf nodes at the same time.
+The `dfs()` function traverses the tree differently. The cursor descends along the current branch to a leaf node, adding the sibling nodes of each visited node to the queue along the way. When `dfs()` searches a binary tree, the queue never holds all leaf nodes at the same time.
+
+<br>
 
 The node visit orders described above apply to the single-threaded execution. When multiple threads simultaneously take nodes from the queue and add new ones, the visit order can change significantly, but the underlying principles remain the same.
 
 For a binary tree of depth 10, `bfs()` consumes more memory than `dfs()` because it keeps a larger number of nodes in the queue at once:
 
 ![](https://github.com/mnmun/lazy_tree/blob/main/assets/queue_length.png?raw=true)
-
-

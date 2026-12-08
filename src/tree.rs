@@ -25,8 +25,20 @@ use crate::{
     node::{self, Link, drop_link},
 };
 
-#[cfg(test)]
-use std::sync::atomic::{AtomicUsize, Ordering};
+#[cfg(any(test, feature = "search"))]
+use std::{
+    marker::PhantomData,
+    sync::atomic::{AtomicUsize, Ordering},
+};
+
+#[cfg(any(test, feature = "search"))]
+use getset::{Getters, MutGetters};
+
+#[cfg(any(test, feature = "search"))]
+use crate::{
+    cursor::{Direction, Target},
+    utils::AddItem,
+};
 
 /// # Counts live [`nodes`]
 ///
@@ -63,6 +75,233 @@ pub(crate) enum Cleaning<Value, Error> {
     Close,
 }
 
+/// # `Search` config
+///
+/// ![](https://github.com/mnmun/images/blob/main/magnifying_glass.png?raw=true)
+///
+/// Sets the search parameters for the [`bfs()`] and [`dfs()`] functions.
+///
+/// ## Creation
+///
+/// Can be created using the [`Search::new()`] method, which takes the
+/// [`threads`] and [`pattern`] arguments:
+///
+/// ```rust
+/// # struct Value {
+/// #     content: String,
+/// # }
+/// use lazy_tree::tree::Search;
+///
+/// let config: Search<Value, _> = Search::new(1, |value: &Value| {
+///     value.content == "foo"
+/// })
+/// .with_ignore([[0, 0]])
+/// .with_fast_exit(true);
+/// ```
+///
+/// ## Mandatory attributes
+///
+/// - [`threads`] - the number of worker `threads`; each `thread` runs one
+///   [`cursor`];
+/// - [`pattern`] - a search predicate that returns `true` for a matching
+///   [`node`].
+///
+/// ## Optional attributes
+///
+/// - [`ignore`] - [`paths`] in the [`tree`] that are skipped during the search;
+///   if not specified, an empty array is used;
+/// - [`fast_exit`] - stops the search after the first matching [`node`] is
+///   found; if not specified, defaults to `false`.
+///
+/// ---
+///
+/// See the [`bfs()`] and [`dfs()`] documentation for more information.
+///
+/// [`bfs()`]: crate::Tree::bfs()
+/// [`dfs()`]: crate::Tree::dfs()
+/// [`threads`]: crate::tree::Search::threads()
+/// [`pattern`]: crate::tree::Search::pattern()
+/// [`cursor`]: crate::Cursor
+/// [`node`]: crate::Node
+/// [`ignore`]: crate::tree::Search::ignore()
+/// [`paths`]: crate::Cursor::path()
+/// [`tree`]: crate::Tree
+/// [`fast_exit`]: crate::tree::Search::fast_exit()
+#[cfg(any(test, feature = "search"))]
+#[cfg_attr(docsrs, doc(cfg(feature = "search")))]
+#[derive(Debug, Getters, MutGetters)]
+#[getset(get = "pub", get_mut = "pub")]
+pub struct Search<Value, Query>
+where
+    Query: Fn(&Value) -> bool + Sync,
+{
+    /// # Number of worker `threads`
+    ///
+    /// Each `thread` runs one [`cursor`].
+    ///
+    /// ---
+    ///
+    /// See the [`search`] documentation for more information.
+    ///
+    /// [`search`]: crate::tree::Search
+    /// [`cursor`]: crate::Cursor
+    pub(crate) threads: usize,
+
+    /// # [`Paths`] in the [`tree`] that are skipped during the search
+    ///
+    /// If not specified, an empty array is used.
+    ///
+    /// ---
+    ///
+    /// See the [`search`] documentation for more information.
+    ///
+    /// [`search`]: crate::tree::Search
+    /// [`Paths`]: crate::Cursor::path()
+    /// [`tree`]: crate::Tree
+    pub(crate) ignore: Box<[Box<[usize]>]>,
+
+    /// # Stops the search after the first matching [`node`] is found
+    ///
+    /// If not specified, defaults to `false`.
+    ///
+    /// ---
+    ///
+    /// See the [`search`] documentation for more information.
+    ///
+    /// [`search`]: crate::tree::Search
+    /// [`node`]: crate::Node
+    pub(crate) fast_exit: bool,
+
+    /// # Search predicate that returns `true` for a matching [`node`]
+    ///
+    /// See the [`search`] documentation for more information.
+    ///
+    /// [`search`]: crate::tree::Search
+    /// [`node`]: crate::Node
+    pub(crate) pattern: Query,
+
+    #[getset(skip)]
+    _value: PhantomData<Value>,
+}
+
+#[cfg(any(test, feature = "search"))]
+#[cfg_attr(docsrs, doc(cfg(feature = "search")))]
+impl<Value, Query> Search<Value, Query>
+where
+    Query: Fn(&Value) -> bool + Sync,
+{
+    /// # Creates a [`search`] config for [`bfs()`] and [`dfs()`] functions
+    ///
+    /// Accepts the following arguments:
+    ///
+    /// - [`threads`] - the number of worker `threads`; each `thread` runs one
+    ///   [`cursor`];
+    /// - [`pattern`] - a search predicate that returns `true` for a matching
+    ///   [`node`].
+    ///
+    /// ---
+    ///
+    /// See the [`search`] documentation for more information.
+    ///
+    /// [`search`]: crate::tree::Search
+    /// [`bfs()`]: crate::Tree::bfs()
+    /// [`dfs()`]: crate::Tree::dfs()
+    /// [`threads`]: crate::tree::Search::threads()
+    /// [`cursor`]: crate::Cursor
+    /// [`pattern`]: crate::tree::Search::pattern()
+    /// [`node`]: crate::Node
+    pub fn new(threads: usize, pattern: Query) -> Self {
+        Self {
+            threads: threads.max(1),
+            ignore: Box::default(),
+            fast_exit: false,
+            pattern,
+
+            _value: PhantomData,
+        }
+    }
+
+    /// # [`Paths`] in the [`tree`] that are skipped during the search
+    ///
+    /// If not specified, an empty array is used.
+    ///
+    /// ---
+    ///
+    /// See the [`search`] documentation for more information.
+    ///
+    /// [`search`]: crate::tree::Search
+    /// [`Paths`]: crate::Cursor::path()
+    /// [`tree`]: crate::Tree
+    pub fn set_ignore<T>(&mut self, value: T) -> &mut Self
+    where
+        T: IntoIterator,
+        T::Item: Into<Box<[usize]>>,
+    {
+        self.ignore = value
+            .into_iter()
+            .map(Into::into)
+            .collect::<Vec<_>>()
+            .into_boxed_slice();
+        self
+    }
+
+    /// # Stops the search after the first matching [`node`] is found
+    ///
+    /// If not specified, defaults to `false`.
+    ///
+    /// ---
+    ///
+    /// See the [`search`] documentation for more information.
+    ///
+    /// [`search`]: crate::tree::Search
+    /// [`node`]: crate::Node
+    pub fn set_fast_exit(&mut self, value: bool) -> &mut Self {
+        self.fast_exit = value;
+        self
+    }
+
+    /// # [`Paths`] in the [`tree`] that are skipped during the search
+    ///
+    /// If not specified, an empty array is used.
+    ///
+    /// ---
+    ///
+    /// See the [`search`] documentation for more information.
+    ///
+    /// [`search`]: crate::tree::Search
+    /// [`Paths`]: crate::Cursor::path()
+    /// [`tree`]: crate::Tree
+    #[must_use = "method returns the modified value"]
+    pub fn with_ignore<T>(mut self, value: T) -> Self
+    where
+        T: IntoIterator,
+        T::Item: Into<Box<[usize]>>,
+    {
+        self.ignore = value
+            .into_iter()
+            .map(Into::into)
+            .collect::<Vec<_>>()
+            .into_boxed_slice();
+        self
+    }
+
+    /// # Stops the search after the first matching [`node`] is found
+    ///
+    /// If not specified, defaults to `false`.
+    ///
+    /// ---
+    ///
+    /// See the [`search`] documentation for more information.
+    ///
+    /// [`search`]: crate::tree::Search
+    /// [`node`]: crate::Node
+    #[must_use = "method returns the modified value"]
+    pub fn with_fast_exit(mut self, value: bool) -> Self {
+        self.fast_exit = value;
+        self
+    }
+}
+
 /// # `Tree` of lazily-created [`nodes`]
 ///
 /// ![](https://github.com/mnmun/images/blob/main/tree.png?raw=true)
@@ -86,6 +325,14 @@ pub(crate) enum Cleaning<Value, Error> {
 /// different [`nodes`] and moving independently of each other. Each [`cursor`]
 /// remains borrowed from its `tree` and cannot outlive it.
 ///
+/// ## Searching
+///
+/// The `search` feature provides two functions for searching a `tree` of
+/// lazily-created [`nodes`]:
+///
+/// - [`bfs()`] - breadth-first search;
+/// - [`dfs()`] - depth-first search.
+///
 /// ---
 ///
 /// See the [`module`] documentation for more information.
@@ -104,6 +351,8 @@ pub(crate) enum Cleaning<Value, Error> {
 /// [`Sync`]: std::marker::Sync
 /// [`Send`]: std::marker::Send
 /// [`NonNull`]: std::ptr::NonNull
+/// [`bfs()`]: crate::Tree::bfs()
+/// [`dfs()`]: crate::Tree::dfs()
 pub struct Tree<Value, Error> {
     /// # [`Link`] to the `root` [`node`]
     ///
@@ -213,6 +462,317 @@ where
         &'tree self,
     ) -> Result<Cursor<'tree, Value, Error>, Error> {
         Cursor::new(self.root, vec![0], self.cleaning.clone()).await
+    }
+}
+
+#[cfg(any(test, feature = "search"))]
+#[cfg_attr(docsrs, doc(cfg(feature = "search")))]
+impl<Value, Error> Tree<Value, Error>
+where
+    Value: Sync + Send + 'static,
+    Error: Sync + Send + 'static,
+{
+    /// # Depth-first search
+    ///
+    /// Returns the [`paths`] to all [`nodes`] for which the [`pattern`]
+    /// predicate returned `true`.
+    ///
+    /// Keep in mind that the [`paths`] in the returned array are in random
+    /// order.
+    ///
+    /// ## [`Nodes`] visiting order
+    ///
+    /// The [`cursor`] descends along the current branch to a leaf [`node`],
+    /// adding the sibling [`nodes`] of each visited [`node`] to the queue along
+    /// the way:
+    ///
+    /// ```plain
+    ///                1
+    ///        ┌───────┴───────┐
+    ///        2               5
+    ///    ┌───┴───┐       ┌───┴───┐
+    ///    3       8       6       11
+    ///  ┌─┴─┐   ┌─┴─┐   ┌─┴─┐   ┌─┴─┐
+    ///  4   10  9   14  7   13  12  15
+    /// ```
+    ///
+    /// ## [`Node`] queue
+    ///
+    /// It is important to note that [`bfs()`] and `dfs()` functions use an
+    /// [unbounded queue] to store [`nodes`] when searching. This difference
+    /// affects the execution time, as well as the memory consumption required
+    /// to store [`nodes`] in the queue. Read more about this [here].
+    ///
+    /// ---
+    ///
+    /// See the [`tree`] documentation for more information.
+    ///
+    /// [`tree`]: crate::Tree
+    /// [`paths`]: crate::Cursor::path()
+    /// [`node`]: crate::Node
+    /// [`Node`]: crate::Node
+    /// [`nodes`]: crate::Node
+    /// [`Nodes`]: crate::Node
+    /// [`pattern`]: crate::tree::Search::pattern()
+    /// [`cursor`]: crate::Cursor
+    /// [`bfs()`]: crate::Tree::bfs()
+    /// [unbounded queue]: flume::unbounded()
+    /// [here]: https://github.com/mnmun/lazy_tree/tree/main/benches/README.md
+    pub fn dfs<Query>(
+        &self,
+        search: Search<Value, Query>,
+    ) -> Result<Box<[Box<[usize]>]>, Error>
+    where
+        Query: Fn(&Value) -> bool + Sync,
+    {
+        #[derive(Debug)]
+        enum Task {
+            Path(Vec<usize>),
+            Stop,
+        }
+
+        let tasks = AtomicUsize::new(1);
+
+        thread::scope(|scope| {
+            let (queue_tx, queue_rx) = flume::unbounded();
+            queue_tx.send(Task::Path(vec![0])).unwrap();
+
+            let mut handles = Vec::with_capacity(search.threads);
+
+            for _ in 0..search.threads {
+                let queue_tx = queue_tx.clone();
+                let queue_rx = queue_rx.clone();
+                let tasks = &tasks;
+                let search = &search;
+
+                let future = async move {
+                    struct Shutdown(flume::Sender<Task>);
+                    impl Drop for Shutdown {
+                        fn drop(&mut self) {
+                            let _ = self.0.send(Task::Stop);
+                        }
+                    }
+                    let shutdown = Shutdown(queue_tx.clone());
+
+                    let mut matches = Vec::default();
+
+                    let mut cursor = self.cursor().await?;
+
+                    while let Ok(task) = queue_rx.recv() {
+                        let Task::Path(path) = task else {
+                            break;
+                        };
+
+                        assert!(cursor.go_to(&path).await?);
+
+                        if loop {
+                            if !search
+                                .ignore
+                                .iter()
+                                .any(|item| item.as_ref() == cursor.path())
+                                && (search.pattern)(
+                                    &*cursor.value().read().await,
+                                )
+                            {
+                                matches.push(Box::from(cursor.path()));
+
+                                if search.fast_exit {
+                                    break true;
+                                }
+                            }
+
+                            if let Some(total) = cursor.total().await {
+                                tasks.fetch_add(total, Ordering::Relaxed);
+                                for i in 1..total {
+                                    queue_tx
+                                        .send(Task::Path(
+                                            cursor.path().to_vec().add(i),
+                                        ))
+                                        .unwrap();
+                                }
+                            }
+
+                            if tasks.fetch_sub(1, Ordering::Relaxed) == 1 {
+                                break true;
+                            }
+
+                            if !cursor
+                                .walk(Direction::Down(Target::First))
+                                .await?
+                            {
+                                break false;
+                            }
+                        } {
+                            break;
+                        }
+                    }
+
+                    drop(shutdown);
+
+                    Ok::<_, Error>(matches)
+                };
+
+                let handle =
+                    scope.spawn(move || futures_lite::future::block_on(future));
+
+                handles.push(handle);
+            }
+
+            let mut result = Vec::default();
+
+            for handle in handles {
+                let mut matches = handle.join().unwrap()?;
+                result.append(&mut matches);
+            }
+
+            Ok(result.into_boxed_slice())
+        })
+    }
+
+    /// # Breadth-first search
+    ///
+    /// Returns the [`paths`] to all [`nodes`] for which the [`pattern`]
+    /// predicate returned `true`.
+    ///
+    /// Keep in mind that the [`paths`] in the returned array are in random
+    /// order.
+    ///
+    /// ## [`Nodes`] visiting order
+    ///
+    /// The [`cursor`] sequentially visits all [`nodes`] in the [`tree`] level
+    /// by level:
+    ///
+    /// ```plain
+    ///                1
+    ///        ┌───────┴───────┐
+    ///        2               3
+    ///    ┌───┴───┐       ┌───┴───┐
+    ///    4       5       6       7
+    ///  ┌─┴─┐   ┌─┴─┐   ┌─┴─┐   ┌─┴─┐
+    ///  8   9   10  11  12  13  14  15
+    /// ```
+    ///
+    /// ## [`Node`] queue
+    ///
+    /// It is important to note that `bfs()` and [`dfs()`] functions use an
+    /// [unbounded queue] to store [`nodes`] when searching. This difference
+    /// affects the execution time, as well as the memory consumption required
+    /// to store [`nodes`] in the queue. Read more about this [here].
+    ///
+    /// ---
+    ///
+    /// See the [`tree`] documentation for more information.
+    ///
+    /// [`tree`]: crate::Tree
+    /// [`paths`]: crate::Cursor::path()
+    /// [`node`]: crate::Node
+    /// [`Node`]: crate::Node
+    /// [`nodes`]: crate::Node
+    /// [`Nodes`]: crate::Node
+    /// [`pattern`]: crate::tree::Search::pattern()
+    /// [`cursor`]: crate::Cursor
+    /// [`dfs()`]: crate::Tree::dfs()
+    /// [unbounded queue]: flume::unbounded()
+    /// [here]: https://github.com/mnmun/lazy_tree/tree/main/benches/README.md
+    pub fn bfs<Query>(
+        &self,
+        search: Search<Value, Query>,
+    ) -> Result<Box<[Box<[usize]>]>, Error>
+    where
+        Query: Fn(&Value) -> bool + Sync,
+        Error: fmt::Debug,
+    {
+        #[derive(Debug)]
+        enum Task {
+            Path(Vec<usize>),
+            Stop,
+        }
+
+        let tasks = AtomicUsize::new(1);
+
+        thread::scope(|scope| {
+            let (queue_tx, queue_rx) = flume::unbounded();
+            queue_tx.send(Task::Path(vec![0])).unwrap();
+
+            let mut handles = Vec::with_capacity(search.threads);
+
+            for _ in 0..search.threads {
+                let queue_tx = queue_tx.clone();
+                let queue_rx = queue_rx.clone();
+                let tasks = &tasks;
+                let search = &search;
+
+                let future = async move {
+                    struct Shutdown(flume::Sender<Task>);
+                    impl Drop for Shutdown {
+                        fn drop(&mut self) {
+                            let _ = self.0.send(Task::Stop);
+                        }
+                    }
+                    let shutdown = Shutdown(queue_tx.clone());
+
+                    let mut matches = Vec::default();
+
+                    let mut cursor = self.cursor().await?;
+
+                    while let Ok(task) = queue_rx.recv() {
+                        let Task::Path(path) = task else {
+                            break;
+                        };
+
+                        assert!(cursor.go_to(&path).await?);
+
+                        if !search
+                            .ignore
+                            .iter()
+                            .any(|item| item.as_ref() == cursor.path())
+                            && (search.pattern)(&*cursor.value().read().await)
+                        {
+                            matches.push(Box::from(cursor.path()));
+
+                            if search.fast_exit {
+                                break;
+                            }
+                        }
+
+                        let total = cursor.total().await;
+
+                        if let Some(total) = total {
+                            tasks.fetch_add(total, Ordering::Relaxed);
+                            for i in 0..total {
+                                queue_tx
+                                    .send(Task::Path(
+                                        cursor.path().to_vec().add(i),
+                                    ))
+                                    .unwrap();
+                            }
+                        }
+
+                        if tasks.fetch_sub(1, Ordering::Relaxed) == 1 {
+                            break;
+                        }
+                    }
+
+                    drop(shutdown);
+
+                    Ok::<_, Error>(matches)
+                };
+
+                let handle =
+                    scope.spawn(move || futures_lite::future::block_on(future));
+
+                handles.push(handle);
+            }
+
+            let mut result = Vec::default();
+
+            for handle in handles {
+                let mut matches = handle.join().unwrap()?;
+                result.append(&mut matches);
+            }
+
+            Ok(result.into_boxed_slice())
+        })
     }
 }
 

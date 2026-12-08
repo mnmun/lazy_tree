@@ -662,6 +662,8 @@ pub mod cursor;
 pub mod node;
 pub mod tree;
 
+mod utils;
+
 pub use async_trait::async_trait;
 
 pub use cursor::Cursor;
@@ -719,6 +721,7 @@ mod tests {
         Node, Tree,
         cursor::{Direction, Target},
         node,
+        tree::Search,
     };
 
     #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2408,6 +2411,274 @@ mod tests {
         let root = Node::from_link(tree.root);
         assert_eq!(*root.in_use().await, 0);
         assert!(root.children().await.is_empty());
+    }
+
+    #[test]
+    #[serial]
+    fn dfs() {
+        let tree = binary_tree(BINARY_FULL);
+
+        assert!(
+            tree.dfs(
+                Search::new(1, |bundle: &Bundle| bundle.content == "ROOT")
+                    .with_ignore([[0]])
+            )
+            .unwrap()
+            .is_empty()
+        );
+
+        assert!(tree.dfs(Search::new(1, |bundle: &Bundle| bundle.content == "ROOT"))
+            .unwrap()
+            .iter()
+            .map(|boxed| boxed.as_ref())
+            .eq([&[0]]));
+
+        assert!(
+            tree.dfs(Search::new(2, |bundle: &Bundle| bundle.content == "L"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 0]])
+        );
+
+        assert!(
+            tree.dfs(Search::new(3, |bundle: &Bundle| bundle.content == "R"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 1]])
+        );
+
+        assert!(
+            tree.dfs(Search::new(4, |bundle: &Bundle| bundle.content == "LL"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 0, 0]])
+        );
+
+        assert!(
+            tree.dfs(Search::new(1, |bundle: &Bundle| bundle.content == "LR"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 0, 1]])
+        );
+
+        assert!(
+            tree.dfs(Search::new(2, |bundle: &Bundle| bundle.content == "RL"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 1, 0]])
+        );
+
+        assert!(
+            tree.dfs(Search::new(3, |bundle: &Bundle| bundle.content == "RR"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 1, 1]])
+        );
+
+        assert!(
+            tree.dfs(Search::new(4, |bundle: &Bundle| bundle.content == "LLL"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 0, 0, 0]])
+        );
+
+        assert!(
+            tree.dfs(Search::new(1, |bundle: &Bundle| bundle.content == "LLR"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 0, 0, 1]])
+        );
+
+        assert!(
+            tree.dfs(Search::new(2, |bundle: &Bundle| bundle.content == "LRL"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 0, 1, 0]])
+        );
+
+        assert!(
+            tree.dfs(Search::new(3, |bundle: &Bundle| bundle.content == "LRR"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 0, 1, 1]])
+        );
+
+        assert!(
+            tree.dfs(Search::new(4, |bundle: &Bundle| bundle.content == "RLL"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 1, 0, 0]])
+        );
+
+        assert!(
+            tree.dfs(Search::new(1, |bundle: &Bundle| bundle.content == "RLR"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 1, 0, 1]])
+        );
+
+        assert!(
+            tree.dfs(Search::new(2, |bundle: &Bundle| bundle.content == "RRL"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 1, 1, 0]])
+        );
+
+        assert!(
+            tree.dfs(Search::new(3, |bundle: &Bundle| bundle.content == "RRR"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 1, 1, 1]])
+        );
+    }
+
+    #[test]
+    #[serial]
+    fn bfs() {
+        let tree = binary_tree(BINARY_FULL);
+
+        assert!(
+            tree.bfs(
+                Search::new(1, |bundle: &Bundle| bundle.content == "ROOT")
+                    .with_ignore([[0]])
+            )
+            .unwrap()
+            .is_empty()
+        );
+
+        assert!(
+            tree.bfs(Search::new(1, |bundle: &Bundle| bundle.content == "ROOT"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0]])
+        );
+
+        assert!(
+            tree.bfs(Search::new(2, |bundle: &Bundle| bundle.content == "L"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 0]])
+        );
+
+        assert!(
+            tree.bfs(Search::new(3, |bundle: &Bundle| bundle.content == "R"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 1]])
+        );
+
+        assert!(
+            tree.bfs(Search::new(4, |bundle: &Bundle| bundle.content == "LL"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 0, 0]])
+        );
+
+        assert!(
+            tree.bfs(Search::new(1, |bundle: &Bundle| bundle.content == "LR"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 0, 1]])
+        );
+
+        assert!(
+            tree.bfs(Search::new(2, |bundle: &Bundle| bundle.content == "RL"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 1, 0]])
+        );
+
+        assert!(
+            tree.bfs(Search::new(3, |bundle: &Bundle| bundle.content == "RR"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 1, 1]])
+        );
+
+        assert!(
+            tree.bfs(Search::new(4, |bundle: &Bundle| bundle.content == "LLL"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 0, 0, 0]])
+        );
+
+        assert!(
+            tree.bfs(Search::new(1, |bundle: &Bundle| bundle.content == "LLR"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 0, 0, 1]])
+        );
+
+        assert!(
+            tree.bfs(Search::new(2, |bundle: &Bundle| bundle.content == "LRL"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 0, 1, 0]])
+        );
+
+        assert!(
+            tree.bfs(Search::new(3, |bundle: &Bundle| bundle.content == "LRR"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 0, 1, 1]])
+        );
+
+        assert!(
+            tree.bfs(Search::new(4, |bundle: &Bundle| bundle.content == "RLL"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 1, 0, 0]])
+        );
+
+        assert!(
+            tree.bfs(Search::new(1, |bundle: &Bundle| bundle.content == "RLR"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 1, 0, 1]])
+        );
+
+        assert!(
+            tree.bfs(Search::new(2, |bundle: &Bundle| bundle.content == "RRL"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 1, 1, 0]])
+        );
+
+        assert!(
+            tree.bfs(Search::new(3, |bundle: &Bundle| bundle.content == "RRR"))
+                .unwrap()
+                .iter()
+                .map(|boxed| boxed.as_ref())
+                .eq([&[0, 1, 1, 1]])
+        );
     }
 
     runtime_test!(multiple_cursors_sequentially);

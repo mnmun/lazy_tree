@@ -13,15 +13,35 @@ exclude = ["diagram.png", "flake.nix", "flake.lock"]
 license = "MIT"
 edition = "2024"
 
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+default = []
+#! This crate provides an optional feature that can be enabled in your
+#! `Cargo.toml` file:
+
+## Makes the search functions [`bfs()`] and [`dfs()`] available for the
+## [`tree`]. Read [here] about their usage details.
+search = []
+
 [dependencies]
 async-trait = "0.1.92"
+document-features = "0.2.12"
+flume = { version = "0.12.0", features = ["async"] }
 futures-lite = "2.6.1"
 getset = "0.1.7"
 tokio = { version = "1.39.3", features = ["sync"] }
 
 [dev-dependencies]
+criterion = "0.8.2"
 futures = "0.3.34"
 pretty_assertions = "1.4.1"
 serial_test = "4.0.1"
 smol = "2.0.2"
 tokio = { version = "1.39.3", features = ["macros", "sync", "rt-multi-thread", "time"] }
+
+[[bench]]
+name = "search"
+harness = false
+required-features = ["search"]

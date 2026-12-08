@@ -30,6 +30,7 @@ When using the `bfs()` function, the nodes of a binary tree are visited in the s
 The `dfs()` function traverses the tree differently. The cursor descends along the current branch to a leaf node, adding the sibling nodes of each visited node to the queue along the way. When `dfs()` searches a binary tree, the queue never holds all leaf nodes at the same time.
 
 <br>
+<br>
 
 The node visit orders described above apply to the single-threaded execution. When multiple threads simultaneously take nodes from the queue and add new ones, the visit order can change significantly, but the underlying principles remain the same.
 

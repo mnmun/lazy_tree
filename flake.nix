@@ -19,11 +19,17 @@
       let
         pkgs = import nixpkgs { inherit system; };
 
+        python = pkgs.python314.withPackages (
+          p: with p; [
+            matplotlib
+          ]
+        );
+
         testCmd =
           {
             profile,
           }:
-          "${pkgs.cargo}/bin/cargo test --profile=${profile} --frozen --offline";
+          "${pkgs.cargo}/bin/cargo test --profile=${profile} --all-features --frozen --offline";
 
         check =
           { profile }:
@@ -72,7 +78,7 @@
 
               cargo-doc = {
                 enable = true;
-                entry = "cargo deadlinks";
+                entry = "cargo deadlinks -- --all-features";
                 extraPackages = [
                   pkgs.cargo
                   pkgs.cargo-deadlinks
@@ -121,11 +127,12 @@
           };
 
         devShell = pkgs.mkShell {
-          packages = with pkgs; [
-            cargo
-            cargo-sort
-            cargo-deadlinks
-            lazygit
+          packages = [
+            pkgs.cargo
+            pkgs.cargo-sort
+            pkgs.cargo-deadlinks
+            pkgs.lazygit
+            python
           ];
           shellHook = (check { profile = "dev"; }).shellHook;
         };

@@ -20,7 +20,6 @@
 
 use std::{marker::PhantomData, mem, ops::Deref};
 
-use getset::Getters;
 use tokio::sync::mpsc;
 
 use crate::{
@@ -147,7 +146,7 @@ pub enum Direction {
 /// [`direction`]: crate::cursor::Direction
 /// [creation]: crate::node::Callbacks::query
 /// [`NonNull`]: std::ptr::NonNull
-#[derive(Debug, Getters)]
+#[derive(Debug)]
 pub struct Cursor<'tree, Value, Error> {
     /// # [`Link`] to the [`node`] the [`cursor`] is currently pointing to
     ///
@@ -173,7 +172,6 @@ pub struct Cursor<'tree, Value, Error> {
     /// [`tree`]: crate::Tree
     /// [`tree's`]: crate::Tree
     /// [`node`]: crate::Node
-    #[getset(get = "pub")]
     path: Vec<usize>,
 
     /// # Communication channel with an asynchronous task for [`cursor`] parking
@@ -285,6 +283,25 @@ impl<Value, Error> Cursor<'_, Value, Error> {
             cleaning: sender,
             _marker: PhantomData,
         })
+    }
+
+    /// # Absolute `path` from the [`tree's`] `root` [`node`] to the [`node`] it currently points to
+    ///
+    /// Every subsequent element is the zero-based `index` of the selected child
+    /// [`node`] at that [`tree`] level.
+    ///
+    /// The `root` [`node`] is located at the path `[0]`.
+    ///
+    /// ---
+    ///
+    /// See the [`cursor`] documentation for more information.
+    ///
+    /// [`cursor`]: crate::Cursor
+    /// [`tree`]: crate::Tree
+    /// [`tree's`]: crate::Tree
+    /// [`node`]: crate::Node
+    pub fn path(&self) -> &[usize] {
+        &self.path
     }
 
     /// # Exposes the [`total`] value of the [`node`] being pointed to

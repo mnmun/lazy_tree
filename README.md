@@ -35,13 +35,21 @@ In this way, a developer can define the logic for constructing a `tree` of lazil
 
 Low-level, pointer-based memory management is verified with [`Miri`](https://github.com/rust-lang/miri), an interpreter that detects undefined behavior at runtime. Testing revealed no undefined behavior.
 
+## Features
+
+![](https://github.com/mnmun/images/blob/main/pot.png?raw=true)
+
+This crate provides an optional feature that can be enabled in your `Cargo.toml` file:
+
+- **`search`** - Makes the search functions `bfs()` and `dfs()` available for the `tree`. Read [here](https://github.com/mnmun/lazy_tree/tree/main/benches/README.md) about their usage details.
+
 ## Example
 
 ![](https://github.com/mnmun/images/blob/main/bulb.png?raw=true)
 
 The following example constructs a lazily-created binary `tree` from serialized data represented as `[ROOT, LEFT, RIGHT, LEFT-LEFT, LEFT-RIGHT, RIGHT-LEFT, RIGHT-RIGHT, ...]`:
 
-![](https://github.com/mnmun/lazy_tree/blob/main/diagram.png?raw=true)
+![](https://github.com/mnmun/lazy_tree/blob/main/assets/binary_tree.png?raw=true)
 
 Let the `source` data be represented by a slice of elements of type `Option<&'static str>`, where missing `nodes` are denoted by `None`:
 

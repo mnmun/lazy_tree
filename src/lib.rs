@@ -61,6 +61,12 @@
 //! interpreter that detects undefined behavior at runtime. Testing revealed no
 //! undefined behavior.
 //!
+//! ## Features
+//!
+//! ![](https://github.com/mnmun/images/blob/main/pot.png?raw=true)
+//!
+#![doc = document_features::document_features!()]
+//!
 //! ## Example
 //!
 //! ![](https://github.com/mnmun/images/blob/main/bulb.png?raw=true)
@@ -646,8 +652,12 @@
 //! [created]: crate::node::Callbacks::query
 //! [`lazy_json`]: https://github.com/mnmun/lazy_json
 //! [`Miri`]: https://github.com/rust-lang/miri
+//! [`bfs()`]: crate::Tree::bfs()
+//! [`dfs()`]: crate::Tree::dfs()
+//! [here]: https://github.com/mnmun/lazy_tree/tree/main/benches/README.md
 //! [examples/demo.rs]: https://github.com/mnmun/lazy_tree/blob/main/examples/demo.rs
 
+#![cfg_attr(docsrs, feature(doc_cfg))]
 #![allow(dead_code)]
 #![deny(rustdoc::broken_intra_doc_links)]
 #![deny(rustdoc::private_intra_doc_links)]
